@@ -12,8 +12,6 @@ RACK = int(os.getenv('PLC_RACK', '0'))
 SLOT = int(os.getenv('PLC_SLOT', '2'))
 DB_NUMBER = int(os.getenv('DB_NUMBER', '1'))
 DB_OFFSET = int(os.getenv('DB_OFFSET', '0'))
-
-# Interruptor de Simulación
 MOCK_MODE = os.getenv('MOCK_MODE', 'false').lower() == 'true'
 
 async def run_server():
@@ -21,26 +19,22 @@ async def run_server():
     await server.init()
     server.set_endpoint("opc.tcp://0.0.0.0:4840/easypanel/s7gateway")
     server.set_server_name("Docker S7-OPCUA Gateway")
-
+    
+    # Namespace
     uri = "http://easypanel.docker.local"
     idx = await server.register_namespace(uri)
     objects = server.nodes.objects
     my_plc = await objects.add_object(idx, "Siemens_S7_317")
+    
+    # Variable
     temp_node = await my_plc.add_variable(idx, "Temperatura_Horno", 0.0)
     await temp_node.set_writable(True)
 
     client = snap7.client.Client()
-    
-    # --- ESTE ES EL MENSAJE CLAVE PARA SABER SI SE ACTUALIZÓ ---
-    logging.info(f"--- INICIANDO GATEWAY V2.0 ---") 
-
-    if MOCK_MODE:
-        logging.warning("⚠️ MODO SIMULACIÓN ACTIVADO: Se generarán datos aleatorios.")
-    else:
-        logging.info(f"Modo REAL: Intentando conectar a {PLC_IP}")
+    logging.info(f"--- INICIANDO OPC-UA SERVER (S7 BRIDGE) ---") 
 
     async with server:
-        logging.info("🚀 Servidor OPC-UA corriendo en opc.tcp://0.0.0.0:4840")
+        logging.info("🚀 Servidor listo en puerto 4840")
         while True:
             try:
                 val_to_write = 0.0
@@ -50,8 +44,7 @@ async def run_server():
                     if not client.get_connected():
                         try:
                             client.connect(PLC_IP, RACK, SLOT)
-                        except:
-                            pass
+                        except: pass
                     if client.get_connected():
                         buffer = client.db_read(DB_NUMBER, DB_OFFSET, 4)
                         val_to_write = get_real(buffer, 0)
